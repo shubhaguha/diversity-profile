@@ -7,20 +7,34 @@ To visualize and facilitate the understanding and interpretation of a selected c
 
 This tool is a streamlit app. To run it, you need to install streamlit and further dependencies for the calculation of the diversity dimensions **Coverage** and **Heterogeneity**.
 
-It is recommended to use a virtual environment for this.
-You can do this either by using the `environment.yml` file.
-
-#### Using environment.yml
+The dependencies are pinned for **Python 3.10** (see `.python-version`). The setup script creates a virtual environment in `.venv` and installs everything into it — no conda required. It uses [uv](https://docs.astral.sh/uv/) if it is installed, and falls back to `venv` + `pip` otherwise:
 
 ```bash
-conda env create -f environment.yml
+./setup.sh
 ```
+
+Add `--dev` to also install the dependencies for the notebooks in `notebooks/` and the scripts in `experiments/`:
+
+```bash
+./setup.sh --dev
+```
+
+#### Installing manually
+
+If you prefer to manage the environment yourself, create a Python 3.10 environment and install `requirements.txt` (or `requirements-dev.txt`) into it. One of the dependencies, `bounter`, ships no wheels and is compiled during installation; on recent macOS/clang it needs a few compatibility flags, which is why `setup.sh` sets `CFLAGS`:
+
+```bash
+CFLAGS="-fgnu89-inline -Wno-incompatible-function-pointer-types -Wno-int-conversion -Wno-incompatible-pointer-types" pip install -r requirements.txt
+```
+
+A conda `environment.yml` is still included for reference, but it is no longer the recommended path.
 
 ### Usage
 
 To run the app, simply execute the following command:
 
 ```bash
+source .venv/bin/activate
 streamlit run diversity_profile.py
 ```
 

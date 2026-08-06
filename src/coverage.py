@@ -3,7 +3,6 @@ from tqdm import tqdm
 import bisect
 import pandas as pd
 import time
-from jpype import *
 
 
 def get_topk_mups(mups, all_occurences, topk):
@@ -355,6 +354,9 @@ def get_coverage_java(threshold, df):
         t: time needed to find all MUPs
         mups: list of all MUPs
     """
+    # imported lazily so the Streamlit app does not require JPype1 and a JDK
+    from jpype import JClass, getDefaultJVMPath, isJVMStarted, startJVM
+
     dff = df.dtypes
 
     # get classes

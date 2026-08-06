@@ -1,0 +1,12 @@
+# Runtime dependencies for the Streamlit app (diversity_profile.py).
+# Install with ./setup.sh, or manually:
+#   uv pip install -r requirements.txt
+#   pip install -r requirements.txt
+bounter==1.2.0
+matplotlib==3.7.1
+numpy==1.24.3
+pandas==1.5.3
+plotly==5.9.0
+scipy==1.10.0
+streamlit==1.26.0
+tqdm==4.65.0

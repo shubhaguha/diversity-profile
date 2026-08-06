@@ -1,0 +1,11 @@
+# Extra dependencies for the notebooks in notebooks/ and the scripts in experiments/.
+# The Streamlit app itself does not need these.
+-r requirements.txt
+folktables==0.0.12
+scikit-learn==1.2.2
+statsmodels==0.14.0
+jupyter==1.0.0
+# Only needed for experiments/test_coverage.py, which compares against the Java
+# DeepDiver implementation and additionally requires a JDK plus a compiled
+# CoverageJava/target/classes/ directory.
+JPype1==1.4.1
