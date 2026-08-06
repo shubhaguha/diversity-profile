@@ -106,18 +106,19 @@ def get_level_mups(mups, i):
 
 
 def combinatorial_sum(numbers):
-    """Calculates the sum of all possible combinations of a list of cardinalities.
-    Calculated by creating the cartesian product of all combinations of the cardinalities including the null value.
+    """Calculates the size of the pattern space spanned by a list of cardinalities.
+    Every attribute contributes its cardinality plus the null value, so the size
+    is the product of the incremented cardinalities.
 
     Example:
-    >>> combinatorial_sum([1, 2, 3])
-    20
+    >>> combinatorial_sum([1, 2, 3])  # (1 + 1) * (2 + 1) * (3 + 1)
+    24
 
     Args:
         numbers (list): list of cardinalities
 
     Returns:
-        int: sum of all possible combinations of the cardinalities
+        int: number of patterns that can be formed from the cardinalities
     """
     # result = 0
     # n = len(numbers)
