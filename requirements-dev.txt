@@ -1,6 +1,7 @@
 # Extra dependencies for the notebooks in notebooks/ and the scripts in experiments/.
 # The Streamlit app itself does not need these.
 -r requirements.txt
+pytest==7.4.4
 folktables==0.0.12
 scikit-learn==1.2.2
 statsmodels==0.14.0

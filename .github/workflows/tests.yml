@@ -1,0 +1,42 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      # Installs into .venv exactly the way the README tells contributors to.
+      # uv is not present on the runner, so this exercises the venv + pip path.
+      - name: Install dependencies
+        run: ./setup.sh --dev
+
+      - name: Run tests
+        run: .venv/bin/python -m pytest -v
+
+      - name: Check that the app starts
+        run: |
+          .venv/bin/streamlit run diversity_profile.py \
+            --server.headless true --server.port 8501 &
+          for _ in $(seq 1 30); do
+            if curl -sf http://localhost:8501/_stcore/health; then
+              echo "app is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "app did not become healthy within 60s" >&2
+          exit 1

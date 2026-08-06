@@ -44,3 +44,15 @@ The frequency profiling is done in `src/frequency_profiling.py`.
 
 The app currently includes a selection of pre-defined datasets which are stored in the `data` folder. You can add your own datasets by adding them to the `data` folder and adding them to the `datasets` list in `st_output.py`.
 The datasets 'ACSIncome' and 'UKRoadSafety' that are mentioned in the thesis can be reproduced by running the `0_create_datasets_pipeline.ipynb` script in the `notebooks` folder.
+
+### Tests
+
+The tests in `tests/` cover the frequency profiling, the coverage calculation and the heterogeneity measures against the small `data/toy_example.csv` dataset. They need the `--dev` dependencies:
+
+```bash
+.venv/bin/python -m pytest
+```
+
+They run on every push and pull request via GitHub Actions (`.github/workflows/tests.yml`), which also checks that the app starts.
+
+Note that the `test_*.py` files in `experiments/` are *not* tests — they are the benchmark scripts used for the thesis and expect datasets that are not part of this repository. `pytest.ini` excludes them from collection.
