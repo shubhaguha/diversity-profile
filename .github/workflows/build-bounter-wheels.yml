@@ -117,7 +117,7 @@ jobs:
       - name: Run the app's tests
         run: |
           uv pip install --system pytest==7.4.4
-          pytest -q
+          python -m pytest -q
 
       - name: Check that the app starts
         run: |
