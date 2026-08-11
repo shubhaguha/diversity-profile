@@ -12,16 +12,24 @@ if [ "${1:-}" = "--dev" ]; then
     REQ="requirements-dev.txt"
 fi
 
-# bounter 1.2.0 ships no wheels, so its C extension is compiled here. It predates
-# clang 16 (which turned these warnings into errors) and relies on GNU inline
-# semantics for rotl32 in murmur3.c, which C99 inline does not emit a symbol for.
+# On Linux requirements.txt takes a prebuilt bounter wheel and nothing is
+# compiled. Everywhere else its C extension is built from source: it predates
+# clang 16 and gcc 14 (which turned these warnings into errors) and relies on GNU
+# inline semantics for rotl32 in murmur3.c, which C99 inline emits no symbol for.
+# A bounter wheel built before these flags existed is still importable-looking
+# but fails at import with a missing rotl32, and a cached wheel is reused without
+# rebuilding — so the cache is bypassed wherever bounter is actually compiled.
 export CFLAGS="${CFLAGS:-} -fgnu89-inline -Wno-incompatible-function-pointer-types -Wno-int-conversion -Wno-incompatible-pointer-types"
 
-# bounter is built from source first, with the compiler cache bypassed, so a
-# wheel built without the flags above can never be reused from a previous run.
+# The bounter lines carry environment markers, so they are handed over as a
+# requirements file; passing them as arguments would not parse.
+bounter_req="$(mktemp)"
+trap 'rm -f "$bounter_req"' EXIT
+grep '^bounter' requirements.txt > "$bounter_req"
+
 if command -v uv >/dev/null 2>&1; then
     uv venv --allow-existing --python "$(cat .python-version)" .venv
-    uv pip install --python .venv/bin/python --no-cache "$(grep '^bounter' requirements.txt)"
+    uv pip install --python .venv/bin/python --no-cache -r "$bounter_req"
     uv pip install --python .venv/bin/python -r "$REQ"
 else
     if ! python3 -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 10) else 1)'; then
@@ -29,7 +37,7 @@ else
     fi
     python3 -m venv .venv
     .venv/bin/python -m pip install --upgrade pip
-    .venv/bin/python -m pip install --no-cache-dir "$(grep '^bounter' requirements.txt)"
+    .venv/bin/python -m pip install --no-cache-dir -r "$bounter_req"
     .venv/bin/python -m pip install -r "$REQ"
 fi
 
