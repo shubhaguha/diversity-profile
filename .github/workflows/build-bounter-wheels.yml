@@ -79,3 +79,56 @@ jobs:
           name: bounter-wheels
           path: wheelhouse/*.whl
           if-no-files-found: error
+
+  # Installs the built wheel the way Streamlit Community Cloud installs
+  # dependencies — uv, Python 3.10, Linux — and then runs the app's own tests
+  # against it, so the wheel is known good before it is published.
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bounter-wheels
+          path: wheelhouse
+
+      - uses: astral-sh/setup-uv@v3
+
+      - name: Install requirements with the wheel standing in for the sdist
+        run: |
+          wheel=$(ls wheelhouse/bounter-*-cp310-*.whl)
+          sed "s|^bounter==.*|${wheel}|" requirements.txt > /tmp/requirements-wheel.txt
+          cat /tmp/requirements-wheel.txt
+          uv pip install --system -r /tmp/requirements-wheel.txt
+
+      - name: No compiler available, so a source build cannot silently pass
+        run: |
+          python -c "import bounter, sys; print('bounter from', bounter.__file__)"
+          pip download --no-deps --only-binary=:all: -d /tmp/check "bounter==1.2.0" \
+            && { echo "expected no bounter wheel on PyPI"; exit 1; } || true
+
+      - name: Run the app's tests
+        run: |
+          uv pip install --system pytest==7.4.4
+          pytest -q
+
+      - name: Check that the app starts
+        run: |
+          streamlit run diversity_profile.py \
+            --server.headless true --server.port 8501 &
+          for _ in $(seq 1 30); do
+            if curl -sf http://localhost:8501/_stcore/health; then
+              echo "app is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "app did not become healthy within 60s" >&2
+          exit 1
