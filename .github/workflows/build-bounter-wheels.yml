@@ -33,6 +33,21 @@ jobs:
             "bounter==${{ inputs.bounter-version || '1.2.0' }}" -d sdist
           tar xzf sdist/bounter-*.tar.gz
           mv bounter-* src
+          # Lives inside the sdist tree so cibuildwheel can reach it as
+          # {project} when it runs the test in the manylinux container.
+          cat > src/verify_wheel.py <<'PY'
+          from bounter import CountMinSketch
+
+          cms = CountMinSketch(size_mb=1)
+          for _ in range(3):
+              cms.increment("a")
+          cms.increment("b")
+
+          assert cms["a"] == 3, cms["a"]
+          assert cms["b"] == 1, cms["b"]
+          assert cms["never-seen"] == 0, cms["never-seen"]
+          print("wheel verified")
+          PY
 
       - name: Build wheels
         uses: pypa/cibuildwheel@v2.21.3
@@ -49,17 +64,7 @@ jobs:
           CIBW_ENVIRONMENT: >-
             CFLAGS="-fgnu89-inline -Wno-incompatible-pointer-types -Wno-int-conversion -Wno-incompatible-function-pointer-types"
           # Counts have to be right, not just importable.
-          CIBW_TEST_COMMAND: >-
-            python -c "
-            from bounter import CountMinSketch;
-            c = CountMinSketch(size_mb=1);
-            [c.increment('a') for _ in range(3)];
-            c.increment('b');
-            assert c['a'] == 3, c['a'];
-            assert c['b'] == 1, c['b'];
-            assert c['never-seen'] == 0, c['never-seen'];
-            print('wheel verified')
-            "
+          CIBW_TEST_COMMAND: python {project}/verify_wheel.py
 
       - name: List wheels
         run: |
