@@ -16,16 +16,21 @@ fi
 # compiled. Everywhere else its C extension is built from source: it predates
 # clang 16 and gcc 14 (which turned these warnings into errors) and relies on GNU
 # inline semantics for rotl32 in murmur3.c, which C99 inline emits no symbol for.
-# A bounter wheel built before these flags existed is still importable-looking
-# but fails at import with a missing rotl32, and a cached wheel is reused without
-# rebuilding — so the cache is bypassed wherever bounter is actually compiled.
+# The app itself is pure Python. bounter is a --dev dependency only, for the
+# benchmarks in experiments/, and is compiled unless a prebuilt wheel matches:
+# its C sources predate compilers that treat these as errors (gcc >= 14,
+# clang >= 16), and rotl32 in murmur3.c needs GNU inline semantics to emit a
+# symbol at all. A bounter wheel built before these flags existed installs fine
+# and then fails at import, and a cached wheel is reused without rebuilding, so
+# the cache is bypassed for it.
 export CFLAGS="${CFLAGS:-} -fgnu89-inline -Wno-incompatible-function-pointer-types -Wno-int-conversion -Wno-incompatible-pointer-types"
 
 # The bounter lines carry environment markers, so they are handed over as a
-# requirements file; passing them as arguments would not parse.
+# requirements file; passing them as arguments would not parse. Empty for a
+# non-dev install, which pip and uv both accept as a no-op.
 bounter_req="$(mktemp)"
 trap 'rm -f "$bounter_req"' EXIT
-grep '^bounter' requirements.txt > "$bounter_req"
+grep '^bounter' "$REQ" > "$bounter_req" || true
 
 if command -v uv >/dev/null 2>&1; then
     uv venv --allow-existing --python "$(cat .python-version)" .venv

@@ -21,21 +21,25 @@ Add `--dev` to also install the dependencies for the notebooks in `notebooks/` a
 
 #### Installing manually
 
-If you prefer to manage the environment yourself, create a Python 3.10 environment and install `requirements.txt` (or `requirements-dev.txt`) into it. On Linux this needs nothing special. On macOS `bounter` is compiled during installation and needs a few compatibility flags, which is why `setup.sh` sets `CFLAGS`:
+If you prefer to manage the environment yourself, create a Python 3.10 environment and install `requirements.txt` into it with pip or uv. Everything in it is pure Python, so no compiler is involved:
 
 ```bash
-CFLAGS="-fgnu89-inline -Wno-incompatible-function-pointer-types -Wno-int-conversion -Wno-incompatible-pointer-types" pip install -r requirements.txt
+pip install -r requirements.txt
 ```
+
+`requirements-dev.txt` additionally pulls in `bounter`, which is compiled — see below.
 
 #### About the bounter dependency
 
-`bounter` provides the CountMinSketch used for frequency profiling. It was last released in 2022, ships an sdist only, and its C sources predate compilers that treat `-Wincompatible-pointer-types` and `-Wint-conversion` as errors rather than warnings — gcc 14 and later, clang 16 and later. A source build therefore fails on an up-to-date toolchain, including the one Streamlit Community Cloud builds on.
+Frequency profiling used to count patterns with a CountMinSketch from `bounter`, a C extension. `bounter` was last released in 2022, ships an sdist only, and its C sources predate compilers that treat `-Wincompatible-pointer-types` and `-Wint-conversion` as errors rather than warnings — gcc 14 and later, clang 16 and later. A source build therefore fails on any current toolchain, including the one Streamlit Community Cloud builds on.
 
-So `requirements.txt` installs `bounter` from a prebuilt `manylinux2014` wheel on Linux, published under this repository's [releases](https://github.com/shubhaguha/diversity-profile/releases). The wheels are built and verified by `.github/workflows/build-bounter-wheels.yml`, which can be re-run from the Actions tab — for a new Python version, add it to `CIBW_BUILD`, publish the resulting wheel, and add a line to `requirements.txt`. On every other platform `bounter` is still built from source with the flags above.
+The app now counts exactly instead, in pure Python (`calculate_rowbased_exact`), so it has no compiled dependency at all. The trade-off is memory: the sketch was a fixed-size approximation, while exact counting holds one entry per observed pattern, so memory grows with the number of distinct patterns rather than staying constant.
+
+`bounter` remains a `--dev` dependency because `experiments/test_cms_error.py` benchmarks the sketch's error against the exact counts. On Linux it installs from a prebuilt `manylinux2014` wheel under this repository's [releases](https://github.com/shubhaguha/diversity-profile/releases), built by `.github/workflows/build-bounter-wheels.yml`; elsewhere `setup.sh` builds it from source with the flags above.
 
 ### Deploying to Streamlit Community Cloud
 
-The app's Python version must match one of the published wheels; it is set in **Advanced settings** when the app is first deployed, and changing it afterwards requires deleting and redeploying the app. Community Cloud installs with `uv`, which reads `.python-version` from the repository.
+Community Cloud installs with `uv`, which reads `.python-version` from the repository. The Python version is otherwise set in **Advanced settings** when the app is first deployed, and changing it afterwards requires deleting and redeploying the app.
 
 ### Usage
 
