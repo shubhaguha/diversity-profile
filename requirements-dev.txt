@@ -1,11 +1,25 @@
-# Extra dependencies for the notebooks in notebooks/ and the scripts in experiments/.
-# The Streamlit app itself does not need these.
+# Extra dependencies for the notebooks in notebooks/ and the scripts in
+# experiments/. The Streamlit app itself does not need these.
 -r requirements.txt
 pytest==7.4.4
 folktables==0.0.12
 scikit-learn==1.2.2
 statsmodels==0.14.0
 jupyter==1.0.0
+
+# bounter provides the CountMinSketch that experiments/test_cms_error.py
+# benchmarks against the exact counts the app now uses. It ships an sdist only,
+# and its C sources predate compilers that treat -Wincompatible-pointer-types as
+# an error (gcc >= 14, clang >= 16), so on Linux we install a prebuilt
+# manylinux2014 wheel; see .github/workflows/build-bounter-wheels.yml. Elsewhere
+# it is built from source, which setup.sh handles by relaxing those diagnostics.
+bounter @ https://github.com/shubhaguha/diversity-profile/releases/download/bounter-wheels-1.2.0/bounter-1.2.0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl ; sys_platform == "linux" and python_version == "3.10"
+bounter @ https://github.com/shubhaguha/diversity-profile/releases/download/bounter-wheels-1.2.0/bounter-1.2.0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl ; sys_platform == "linux" and python_version == "3.11"
+bounter @ https://github.com/shubhaguha/diversity-profile/releases/download/bounter-wheels-1.2.0/bounter-1.2.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl ; sys_platform == "linux" and python_version == "3.12"
+bounter @ https://github.com/shubhaguha/diversity-profile/releases/download/bounter-wheels-1.2.0/bounter-1.2.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl ; sys_platform == "linux" and python_version == "3.13"
+bounter==1.2.0 ; sys_platform != "linux"
+bounter==1.2.0 ; sys_platform == "linux" and (python_version < "3.10" or python_version >= "3.14")
+
 # Only needed for experiments/test_coverage.py, which compares against the Java
 # DeepDiver implementation and additionally requires a JDK plus a compiled
 # CoverageJava/target/classes/ directory.

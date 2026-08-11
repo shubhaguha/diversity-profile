@@ -3,6 +3,8 @@
 This repository contains the code for the thesis "Quantification of Diversity in Structured Data".
 To visualize and facilitate the understanding and interpretation of a selected collection and application of diversity measures in the diversity dimensions of **Coverage** and **Heterogeneity**, a prototypical user interface (UI) for the diversity profile has been developed. This repository contains the code for this UI.
 
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://diversity-profile.streamlit.app)
+
 ### Installation
 
 This tool is a streamlit app. To run it, you need to install streamlit and further dependencies for the calculation of the diversity dimensions **Coverage** and **Heterogeneity**.
@@ -21,21 +23,37 @@ Add `--dev` to also install the dependencies for the notebooks in `notebooks/` a
 
 #### Installing manually
 
-If you prefer to manage the environment yourself, create a Python 3.10 environment and install `requirements.txt` (or `requirements-dev.txt`) into it. On Linux this needs nothing special. On macOS `bounter` is compiled during installation and needs a few compatibility flags, which is why `setup.sh` sets `CFLAGS`:
+If you prefer to manage the environment yourself, create a Python 3.10 environment and install `requirements.txt` into it with pip or uv. Everything in it is pure Python, so no compiler is involved:
 
 ```bash
-CFLAGS="-fgnu89-inline -Wno-incompatible-function-pointer-types -Wno-int-conversion -Wno-incompatible-pointer-types" pip install -r requirements.txt
+pip install -r requirements.txt
 ```
+
+`requirements-dev.txt` additionally pulls in `bounter`, which is compiled — see below.
 
 #### About the bounter dependency
 
-`bounter` provides the CountMinSketch used for frequency profiling. It was last released in 2022, ships an sdist only, and its C sources predate compilers that treat `-Wincompatible-pointer-types` and `-Wint-conversion` as errors rather than warnings — gcc 14 and later, clang 16 and later. A source build therefore fails on an up-to-date toolchain, including the one Streamlit Community Cloud builds on.
+Frequency profiling used to count patterns with a CountMinSketch from `bounter`, a C extension. `bounter` was last released in 2022, ships an sdist only, and its C sources predate compilers that treat `-Wincompatible-pointer-types` and `-Wint-conversion` as errors rather than warnings — gcc 14 and later, clang 16 and later. A source build therefore fails on any current toolchain, including the one Streamlit Community Cloud builds on.
 
-So `requirements.txt` installs `bounter` from a prebuilt `manylinux2014` wheel on Linux, published under this repository's [releases](https://github.com/shubhaguha/diversity-profile/releases). The wheels are built and verified by `.github/workflows/build-bounter-wheels.yml`, which can be re-run from the Actions tab — for a new Python version, add it to `CIBW_BUILD`, publish the resulting wheel, and add a line to `requirements.txt`. On every other platform `bounter` is still built from source with the flags above.
+The app now counts exactly instead, in pure Python (`calculate_rowbased_exact`), so it has no compiled dependency at all.
+
+Exact counting is not the slower or heavier option here. The sketch was allocated as `CountMinSketch(size_mb=1024)`, a flat 1 GB regardless of the dataset, and both approaches build the same `keys_dict` besides. Measured on ACSIncome (195,665 rows, 9 attributes, rebuilt with `notebooks/0_create_datasets_pipeline.ipynb`), peak RSS including a ~341 MB baseline for the loaded dataframe:
+
+| `max_level` | exact | CountMinSketch | exact time | sketch time | distinct patterns |
+| --- | --- | --- | --- | --- | --- |
+| 3 | 371 MB | 1386 MB | 2.7 s | 8.9 s | 77,612 |
+| 6 | 1294 MB | 1549 MB | 16.2 s | 56.8 s | 2,660,679 |
+| 9 (the default: one per attribute) | 1875 MB | 1874 MB | 18.7 s | 68.0 s | 4,135,585 |
+
+Exact counting costs about 260 bytes per pattern, so it stays well below the sketch until roughly 4.2M distinct patterns and is faster throughout. ACSIncome at full depth sits almost exactly on that crossover; a wider dataset would pass it, and there memory would grow where the sketch stayed flat.
+
+Note that at full depth both approaches want around 1.9 GB. That is a limit of the app on datasets this size, not of either counting strategy, and it is worth keeping in mind against the memory a deployed app is given.
+
+`bounter` remains a `--dev` dependency because `experiments/test_cms_error.py` benchmarks the sketch's error against the exact counts. On Linux it installs from a prebuilt `manylinux2014` wheel under this repository's [releases](https://github.com/shubhaguha/diversity-profile/releases), built by `.github/workflows/build-bounter-wheels.yml`; elsewhere `setup.sh` builds it from source with the flags above.
 
 ### Deploying to Streamlit Community Cloud
 
-The app's Python version must match one of the published wheels; it is set in **Advanced settings** when the app is first deployed, and changing it afterwards requires deleting and redeploying the app. Community Cloud installs with `uv`, which reads `.python-version` from the repository.
+Community Cloud installs with `uv`, which reads `.python-version` from the repository. The Python version is otherwise set in **Advanced settings** when the app is first deployed, and changing it afterwards requires deleting and redeploying the app.
 
 ### Usage
 

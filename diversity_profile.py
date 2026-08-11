@@ -210,7 +210,7 @@ def main(df):
             (
                 st.session_state.frequency_count,
                 keys,
-            ) = occ.calc_frequencies_countmin_rowbased_traversal(df, max_level)
+            ) = occ.calculate_rowbased_exact(df, max_level)
             frequencies_general = occ.calc_attribute_comb_frequencies(
                 valid_cols, keys, st.session_state.frequency_count
             )
@@ -337,7 +337,7 @@ def init_df_ref(df_ref):
         (
             st.session_state.frequency_count_ref,
             keys_ref,
-        ) = occ.calc_frequencies_countmin_rowbased_traversal(df_ref, max_level)
+        ) = occ.calculate_rowbased_exact(df_ref, max_level)
         st.session_state["keys_ref"] = cast(Any, keys_ref)
     else:
         print("using cached frequency count...")

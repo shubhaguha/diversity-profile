@@ -3,10 +3,21 @@ import numpy as np
 
 import itertools
 
-from bounter import CountMinSketch
-
 from tqdm import tqdm
 import streamlit as st
+
+
+class FrequencyCount(dict):
+    """Exact pattern counts that report an unseen pattern as 0.
+
+    The coverage search walks patterns that are not in the dataset and relies on
+    a count of 0 coming back, which is what the CountMinSketch this replaces did
+    for any key it had never seen. A plain dict raises KeyError there, and a
+    defaultdict would insert every pattern the search touches.
+    """
+
+    def __missing__(self, key):
+        return 0
 
 
 def powerset(iterable):
@@ -155,6 +166,10 @@ def calc_frequencies_countmin_rowbased_traversal(df, max_level=None, width=False
         groupby_col_combs: The CountMinSketch containing the occurrences of all combinations
         # keys: The dict of all combinations per level of pattern graph
     """
+    # Imported lazily: the app uses calculate_rowbased_exact, so bounter is only
+    # needed by the benchmarks in experiments/ and is not a runtime dependency.
+    from bounter import CountMinSketch
+
     if max_level is None:
         max_level = len(df.columns)
     base_dict = df.value_counts().to_dict()
@@ -204,6 +219,8 @@ def calc_frequencies_countmin_columnbased_groupby(df, max_level=None, width=Fals
         col_combs: The CountMinSketch containing the occurrences of all combinations
         keys: The set of all combinations
     """
+    from bounter import CountMinSketch
+
     if max_level is None:
         max_level = len(df.columns) + 1
     if width:
@@ -238,11 +255,28 @@ def calc_frequencies_countmin_columnbased_groupby(df, max_level=None, width=Fals
     return col_combs, keys
 
 
+@st.cache_resource
 def calculate_rowbased_exact(df, max_level=None):
+    """Counts every attribute-value combination exactly, by traversing the unique
+    rows of the dataframe and taking the powerset of each.
+
+    This is what the app uses. It holds one entry per observed pattern, so memory
+    grows with the number of distinct patterns rather than staying fixed the way
+    a CountMinSketch does — in exchange the counts carry no approximation error.
+
+    Args:
+        df (pd.DataFrame): The dataframe to calculate the occurrences for.
+        max_level (int, optional): The maximum length of combinations to
+            calculate. Defaults to the number of columns.
+
+    Returns:
+        groupby_col_combs: FrequencyCount of every combination and its count.
+        keys_dict: The dict of all combinations per level of pattern graph.
+    """
     if max_level is None:
         max_level = len(df.columns)
     base_dict = df.value_counts().to_dict()
-    groupby_col_combs = {}
+    groupby_col_combs = FrequencyCount()
     keys_dict = {}
 
     print("using row-based traversal")

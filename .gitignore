@@ -8,6 +8,8 @@ __pycache__/
 
 # Distribution / packaging
 .Python
+# Wheels built for a release belong on the release, not in the repository.
+*.whl
 build/
 develop-eggs/
 dist/

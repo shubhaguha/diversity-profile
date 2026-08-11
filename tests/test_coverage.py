@@ -27,12 +27,12 @@ UNDER25, ABOVE50 = f"{AGE}: Under 25", f"{AGE}: Above 50"
 def profile():
     """Frequency counts, keys and categories for the toy dataset.
 
-    Uses the CountMinSketch the app uses: the search-based functions look up
-    patterns that are absent from the dataset and rely on getting back 0
-    rather than a KeyError.
+    The search-based functions look up patterns that are absent from the dataset
+    and rely on getting back 0 rather than a KeyError, which is what
+    FrequencyCount provides.
     """
     df = occ.encode_data(pd.read_csv("data/toy_example.csv"))
-    freq_count, keys = occ.calc_frequencies_countmin_rowbased_traversal(df)
+    freq_count, keys = occ.calculate_rowbased_exact(df)
     return freq_count, keys, occ.get_categories(df)
 
 
