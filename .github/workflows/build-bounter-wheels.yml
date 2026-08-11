@@ -104,7 +104,10 @@ jobs:
       - name: Install requirements with the wheel standing in for the sdist
         run: |
           wheel=$(ls wheelhouse/bounter-*-cp310-*.whl)
-          sed "s|^bounter==.*|${wheel}|" requirements.txt > /tmp/requirements-wheel.txt
+          # Every bounter line goes, including the published-release URLs, or the
+          # resolver sees two different URLs for the same package.
+          { echo "$wheel"; grep -v '^bounter' requirements.txt; } \
+            > /tmp/requirements-wheel.txt
           cat /tmp/requirements-wheel.txt
           uv pip install --system -r /tmp/requirements-wheel.txt
 
