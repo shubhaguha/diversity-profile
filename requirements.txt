@@ -2,7 +2,22 @@
 # Install with ./setup.sh, or manually:
 #   uv pip install -r requirements.txt
 #   pip install -r requirements.txt
-bounter==1.2.0
+
+# bounter ships an sdist only, and its C sources predate compilers that treat
+# -Wincompatible-pointer-types as an error (gcc >= 14, clang >= 16), so a source
+# build fails on Streamlit Community Cloud. On Linux we install a prebuilt
+# manylinux2014 wheel instead; see .github/workflows/build-bounter-wheels.yml
+# for how it is built. Everywhere else bounter is still built from source, which
+# setup.sh makes work by relaxing those diagnostics.
+bounter @ https://github.com/shubhaguha/diversity-profile/releases/download/bounter-wheels-1.2.0/bounter-1.2.0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl ; sys_platform == "linux" and python_version == "3.10"
+bounter @ https://github.com/shubhaguha/diversity-profile/releases/download/bounter-wheels-1.2.0/bounter-1.2.0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl ; sys_platform == "linux" and python_version == "3.11"
+bounter @ https://github.com/shubhaguha/diversity-profile/releases/download/bounter-wheels-1.2.0/bounter-1.2.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl ; sys_platform == "linux" and python_version == "3.12"
+bounter @ https://github.com/shubhaguha/diversity-profile/releases/download/bounter-wheels-1.2.0/bounter-1.2.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl ; sys_platform == "linux" and python_version == "3.13"
+bounter==1.2.0 ; sys_platform != "linux"
+# Any Linux interpreter with no wheel above falls back to a source build, which
+# needs the CFLAGS in setup.sh on a modern compiler. Build more wheels instead.
+bounter==1.2.0 ; sys_platform == "linux" and (python_version < "3.10" or python_version >= "3.14")
+
 matplotlib==3.7.1
 numpy==1.24.3
 pandas==1.5.3

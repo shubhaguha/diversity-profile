@@ -21,13 +21,21 @@ Add `--dev` to also install the dependencies for the notebooks in `notebooks/` a
 
 #### Installing manually
 
-If you prefer to manage the environment yourself, create a Python 3.10 environment and install `requirements.txt` (or `requirements-dev.txt`) into it. One of the dependencies, `bounter`, ships no wheels and is compiled during installation; on recent macOS/clang it needs a few compatibility flags, which is why `setup.sh` sets `CFLAGS`:
+If you prefer to manage the environment yourself, create a Python 3.10 environment and install `requirements.txt` (or `requirements-dev.txt`) into it. On Linux this needs nothing special. On macOS `bounter` is compiled during installation and needs a few compatibility flags, which is why `setup.sh` sets `CFLAGS`:
 
 ```bash
 CFLAGS="-fgnu89-inline -Wno-incompatible-function-pointer-types -Wno-int-conversion -Wno-incompatible-pointer-types" pip install -r requirements.txt
 ```
 
-A conda `environment.yml` is still included for reference, but it is no longer the recommended path.
+#### About the bounter dependency
+
+`bounter` provides the CountMinSketch used for frequency profiling. It was last released in 2022, ships an sdist only, and its C sources predate compilers that treat `-Wincompatible-pointer-types` and `-Wint-conversion` as errors rather than warnings — gcc 14 and later, clang 16 and later. A source build therefore fails on an up-to-date toolchain, including the one Streamlit Community Cloud builds on.
+
+So `requirements.txt` installs `bounter` from a prebuilt `manylinux2014` wheel on Linux, published under this repository's [releases](https://github.com/shubhaguha/diversity-profile/releases). The wheels are built and verified by `.github/workflows/build-bounter-wheels.yml`, which can be re-run from the Actions tab — for a new Python version, add it to `CIBW_BUILD`, publish the resulting wheel, and add a line to `requirements.txt`. On every other platform `bounter` is still built from source with the flags above.
+
+### Deploying to Streamlit Community Cloud
+
+The app's Python version must match one of the published wheels; it is set in **Advanced settings** when the app is first deployed, and changing it afterwards requires deleting and redeploying the app. Community Cloud installs with `uv`, which reads `.python-version` from the repository.
 
 ### Usage
 

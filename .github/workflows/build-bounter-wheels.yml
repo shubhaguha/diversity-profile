@@ -1,0 +1,137 @@
+name: Build bounter wheels
+
+# bounter 1.2.0 ships an sdist only, and its C sources predate compilers that
+# treat -Wincompatible-pointer-types and -Wint-conversion as errors (gcc >= 14,
+# clang >= 16). That is what breaks `pip install -r requirements.txt` on
+# Streamlit Community Cloud, whose image has such a gcc.
+#
+# This builds manylinux wheels with those diagnostics turned back into warnings,
+# so the wheel can be published once and installed everywhere without a compiler.
+# Run it from the Actions tab; the wheels come back as a build artifact.
+
+on:
+  push:
+    branches: [bounter-wheel]
+  workflow_dispatch:
+    inputs:
+      bounter-version:
+        description: bounter version to build
+        default: "1.2.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch the bounter sdist
+        run: |
+          pip download --no-deps --no-binary :all: \
+            "bounter==${{ inputs.bounter-version || '1.2.0' }}" -d sdist
+          tar xzf sdist/bounter-*.tar.gz
+          mv bounter-* src
+          # Lives inside the sdist tree so cibuildwheel can reach it as
+          # {package} when it runs the test in the manylinux container.
+          cat > src/verify_wheel.py <<'PY'
+          from bounter import CountMinSketch
+
+          cms = CountMinSketch(size_mb=1)
+          for _ in range(3):
+              cms.increment("a")
+          cms.increment("b")
+
+          assert cms["a"] == 3, cms["a"]
+          assert cms["b"] == 1, cms["b"]
+          assert cms["never-seen"] == 0, cms["never-seen"]
+          print("wheel verified")
+          PY
+
+      - name: Build wheels
+        uses: pypa/cibuildwheel@v2.21.3
+        with:
+          package-dir: src
+          output-dir: wheelhouse
+        env:
+          # manylinux2014 == glibc 2.17, so the wheels run on Debian bullseye
+          # and anything newer. Streamlit Community Cloud is x86_64.
+          CIBW_BUILD: cp310-manylinux_x86_64 cp311-manylinux_x86_64 cp312-manylinux_x86_64 cp313-manylinux_x86_64
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux2014
+          # -fgnu89-inline emits an external definition for murmur3's rotl32,
+          # which C99 inline semantics omit; the rest downgrade the errors above.
+          CIBW_ENVIRONMENT: >-
+            CFLAGS="-fgnu89-inline -Wno-incompatible-pointer-types -Wno-int-conversion -Wno-incompatible-function-pointer-types"
+          # Counts have to be right, not just importable.
+          CIBW_TEST_COMMAND: python {package}/verify_wheel.py
+
+      - name: List wheels
+        run: |
+          ls -la wheelhouse
+          {
+            echo "### Wheels built"
+            for w in wheelhouse/*.whl; do echo "- \`$(basename "$w")\`"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bounter-wheels
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  # Installs the built wheel the way Streamlit Community Cloud installs
+  # dependencies — uv, Python 3.10, Linux — and then runs the app's own tests
+  # against it, so the wheel is known good before it is published.
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bounter-wheels
+          path: wheelhouse
+
+      - uses: astral-sh/setup-uv@v3
+
+      - name: Install requirements with the wheel standing in for the sdist
+        run: |
+          wheel=$(ls wheelhouse/bounter-*-cp310-*.whl)
+          # Every bounter line goes, including the published-release URLs, or the
+          # resolver sees two different URLs for the same package.
+          { echo "$wheel"; grep -v '^bounter' requirements.txt; } \
+            > /tmp/requirements-wheel.txt
+          cat /tmp/requirements-wheel.txt
+          uv pip install --system -r /tmp/requirements-wheel.txt
+
+      - name: No compiler available, so a source build cannot silently pass
+        run: |
+          python -c "import bounter, sys; print('bounter from', bounter.__file__)"
+          pip download --no-deps --only-binary=:all: -d /tmp/check "bounter==1.2.0" \
+            && { echo "expected no bounter wheel on PyPI"; exit 1; } || true
+
+      - name: Run the app's tests
+        run: |
+          uv pip install --system pytest==7.4.4
+          python -m pytest -q
+
+      - name: Check that the app starts
+        run: |
+          streamlit run diversity_profile.py \
+            --server.headless true --server.port 8501 &
+          for _ in $(seq 1 30); do
+            if curl -sf http://localhost:8501/_stcore/health; then
+              echo "app is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "app did not become healthy within 60s" >&2
+          exit 1
