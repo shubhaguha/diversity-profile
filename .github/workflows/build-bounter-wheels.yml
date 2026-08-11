@@ -34,7 +34,7 @@ jobs:
           tar xzf sdist/bounter-*.tar.gz
           mv bounter-* src
           # Lives inside the sdist tree so cibuildwheel can reach it as
-          # {project} when it runs the test in the manylinux container.
+          # {package} when it runs the test in the manylinux container.
           cat > src/verify_wheel.py <<'PY'
           from bounter import CountMinSketch
 
@@ -64,7 +64,7 @@ jobs:
           CIBW_ENVIRONMENT: >-
             CFLAGS="-fgnu89-inline -Wno-incompatible-pointer-types -Wno-int-conversion -Wno-incompatible-function-pointer-types"
           # Counts have to be right, not just importable.
-          CIBW_TEST_COMMAND: python {project}/verify_wheel.py
+          CIBW_TEST_COMMAND: python {package}/verify_wheel.py
 
       - name: List wheels
         run: |
