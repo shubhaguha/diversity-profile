@@ -35,7 +35,19 @@ pip install -r requirements.txt
 
 Frequency profiling used to count patterns with a CountMinSketch from `bounter`, a C extension. `bounter` was last released in 2022, ships an sdist only, and its C sources predate compilers that treat `-Wincompatible-pointer-types` and `-Wint-conversion` as errors rather than warnings — gcc 14 and later, clang 16 and later. A source build therefore fails on any current toolchain, including the one Streamlit Community Cloud builds on.
 
-The app now counts exactly instead, in pure Python (`calculate_rowbased_exact`), so it has no compiled dependency at all. The trade-off is memory: the sketch was a fixed-size approximation, while exact counting holds one entry per observed pattern, so memory grows with the number of distinct patterns rather than staying constant.
+The app now counts exactly instead, in pure Python (`calculate_rowbased_exact`), so it has no compiled dependency at all.
+
+Exact counting is not the slower or heavier option here. The sketch was allocated as `CountMinSketch(size_mb=1024)`, a flat 1 GB regardless of the dataset, and both approaches build the same `keys_dict` besides. Measured on ACSIncome (195,665 rows, 9 attributes, rebuilt with `notebooks/0_create_datasets_pipeline.ipynb`), peak RSS including a ~341 MB baseline for the loaded dataframe:
+
+| `max_level` | exact | CountMinSketch | exact time | sketch time | distinct patterns |
+| --- | --- | --- | --- | --- | --- |
+| 3 | 371 MB | 1386 MB | 2.7 s | 8.9 s | 77,612 |
+| 6 | 1294 MB | 1549 MB | 16.2 s | 56.8 s | 2,660,679 |
+| 9 (the default: one per attribute) | 1875 MB | 1874 MB | 18.7 s | 68.0 s | 4,135,585 |
+
+Exact counting costs about 260 bytes per pattern, so it stays well below the sketch until roughly 4.2M distinct patterns and is faster throughout. ACSIncome at full depth sits almost exactly on that crossover; a wider dataset would pass it, and there memory would grow where the sketch stayed flat.
+
+Note that at full depth both approaches want around 1.9 GB. That is a limit of the app on datasets this size, not of either counting strategy, and it is worth keeping in mind against the memory a deployed app is given.
 
 `bounter` remains a `--dev` dependency because `experiments/test_cms_error.py` benchmarks the sketch's error against the exact counts. On Linux it installs from a prebuilt `manylinux2014` wheel under this repository's [releases](https://github.com/shubhaguha/diversity-profile/releases), built by `.github/workflows/build-bounter-wheels.yml`; elsewhere `setup.sh` builds it from source with the flags above.
 
