@@ -224,13 +224,16 @@ def main(df):
         # if not coverage_threshold > 1:
         #     st.session_state.len_keys_covered = st.session_state.len_keys
 
-        coverage(keys)
-        st.divider()
+        coverage_tab, heterogeneity_tab = st.tabs(["Coverage", "Heterogeneity"])
 
-        if df_ref is not None:
-            heterogeneity_ref(frequencies_general)
-        else:
-            heterogeneity(frequencies_general)
+        with coverage_tab:
+            coverage(keys)
+
+        with heterogeneity_tab:
+            if df_ref is not None:
+                heterogeneity_ref(frequencies_general)
+            else:
+                heterogeneity(frequencies_general)
 
         st.session_state["submitted_var"] = submitted_var
         st.session_state["submitted"] = False
@@ -238,7 +241,7 @@ def main(df):
 
 def coverage(keys):
     print("presenting coverage...")
-    st.header("Coverage", divider="gray")
+
     st.write(
         "Coverage describes the expectation that every combination of attribute-values should exist at least $t$ times in the dataset for it to be fully diverse.\
             Here we present the uncovered combinations in the dataset.\
@@ -287,7 +290,7 @@ def coverage(keys):
 
 def heterogeneity(frequencies_general):
     print("calculating heterogeneity...")
-    st.header("Heterogeneity", divider="gray")
+
     st.write(
         "Heterogeneity describes the variety and distribution of attribute-values.\
              Here we present the most uniform and non-uniform attribute combinations."
@@ -307,7 +310,7 @@ def heterogeneity(frequencies_general):
 
 def heterogeneity_ref(frequencies_general):
     print("calculating heterogeneity...")
-    st.header("Heterogeneity", divider="gray")
+
     col3, col4 = st.columns([0.6, 0.4], gap="medium")
 
     with col4:
